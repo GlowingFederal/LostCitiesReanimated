@@ -10,6 +10,7 @@ public class CommonProxy {
     public void receive(ProfileNetwork.Reply reply){}
     public void receive(ProfileNetwork.Reply reply,Object connection){receive(reply);}
     public void clear(){}
+    public boolean isPermanentNight(World world){return false;}
     public float horizon(World world){return WorldTypeTools.getProfile(world).HORIZON;}
     public int ground(World world){return WorldTypeTools.getProfile(world).GROUNDLEVEL;}
 }

@@ -1,5 +1,6 @@
 package mcjty.lostcities.dimensions.world.lost;
 
+import mcjty.lostcities.config.LostCityConfiguration;
 import mcjty.lostcities.config.LostCityProfile;
 import mcjty.lostcities.dimensions.world.LostCityChunkGenerator;
 import mcjty.lostcities.dimensions.world.lost.cityassets.CompiledPalette;
@@ -29,6 +30,10 @@ public class DamageArea {
         this.chunkX = chunkX;
         this.chunkZ = chunkZ;
         chunkBox = new AxisAlignedBB(chunkX * 16, 0, chunkZ * 16, chunkX * 16 + 15, 256, chunkZ * 16 + 15);
+
+        if (LostCityConfiguration.SPOTLESS_CITIES) {
+            return;
+        }
 
         Random rand = new Random(seed + chunkZ * 295075153L + chunkX * 899826547L);
         rand.nextFloat();

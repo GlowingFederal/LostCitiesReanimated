@@ -37,6 +37,17 @@ public class LostWorldProvider extends WorldProvider {
         return new LostCityChunkGenerator(world, (world.getSeed() >> 3) ^ 34328884229L);
     }
 
+
+    @Override
+    public float calculateCelestialAngle(long worldTime, float partialTicks) {
+        // Secondary dimensions share the Overworld clock. Override the sun angle without writing to it.
+        boolean permanentNight = world.isRemote
+                ? WorldTypeTools.isClientPermanentNight(world.provider.getDimension())
+                : LostCityConfiguration.PERMANENT_NIGHT;
+        return permanentNight ? super.calculateCelestialAngle(18000L, 0.0F)
+                : super.calculateCelestialAngle(worldTime, partialTicks);
+    }
+
     private BiomeProvider getInternalBiomeProvider(World world) {
         return mcjty.lostcities.compat.BopBiomes.create(world);
     }

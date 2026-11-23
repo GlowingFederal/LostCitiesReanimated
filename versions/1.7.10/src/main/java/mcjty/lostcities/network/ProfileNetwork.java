@@ -8,6 +8,7 @@ import cpw.mods.fml.common.network.simpleimpl.*;
 import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.ByteBuf;
 import mcjty.lostcities.LostCities;
+import mcjty.lostcities.config.LostCityConfiguration;
 import mcjty.lostcities.config.LostCityProfile;
 import mcjty.lostcities.dimensions.world.*;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -31,7 +32,8 @@ public final class ProfileNetwork {
             Pending pending=requests.poll();if(pending==null)break;EntityPlayerMP player=pending.player;
             if(player.playerNetServerHandler==null||!player.playerNetServerHandler.netManager.isChannelOpen()||player.worldObj==null||player.dimension!=pending.dimension)continue;
             LostCityChunkGenerator generator=WorldTypeTools.getLostCityChunkGenerator(player.worldObj);
-            channel.sendTo(new Reply(player.dimension,generator==null?null:generator.getProfile()),player);
+            boolean permanentNight = LostCityConfiguration.PERMANENT_NIGHT && player.worldObj.provider instanceof LostWorldProvider;
+            channel.sendTo(new Reply(player.dimension, generator == null ? null : generator.getProfile(), permanentNight), player);
         }
     }
     public static final class Request implements IMessage {
@@ -45,13 +47,25 @@ public final class ProfileNetwork {
     }
     public static final class Reply implements IMessage {
         public int dimension,ground=64;
-        public boolean city;
+        public boolean city, permanentNight;
         public float horizon=-1,red=-1,green=-1,blue=-1,density=-1;
         public Reply(){}
-        public Reply(int dimension,LostCityProfile profile){this.dimension=dimension;if(profile!=null){city=true;ground=profile.GROUNDLEVEL;horizon=profile.HORIZON;red=profile.FOG_RED;green=profile.FOG_GREEN;blue=profile.FOG_BLUE;density=profile.FOG_DENSITY;}}
-        @Override public void fromBytes(ByteBuf buffer){dimension=buffer.readInt();city=buffer.readBoolean();ground=buffer.readInt();horizon=buffer.readFloat();red=buffer.readFloat();green=buffer.readFloat();blue=buffer.readFloat();density=buffer.readFloat();if(ground<0||ground>255||!Float.isFinite(horizon)||horizon< -1||horizon>256||!valid(red)||!valid(green)||!valid(blue)||!valid(density))throw new IllegalArgumentException("Invalid Lost Cities presentation profile");}
+        public Reply(int dimension, LostCityProfile profile, boolean permanentNight) {
+            this.dimension = dimension;
+            this.permanentNight = permanentNight;
+            if (profile != null) {
+                city = true;
+                ground = profile.GROUNDLEVEL;
+                horizon = profile.HORIZON;
+                red = profile.FOG_RED;
+                green = profile.FOG_GREEN;
+                blue = profile.FOG_BLUE;
+                density = profile.FOG_DENSITY;
+            }
+        }
+        @Override public void fromBytes(ByteBuf buffer){dimension=buffer.readInt();city=buffer.readBoolean();ground=buffer.readInt();horizon=buffer.readFloat();red=buffer.readFloat();green=buffer.readFloat();blue=buffer.readFloat();density=buffer.readFloat();permanentNight=buffer.isReadable()&&buffer.readBoolean();if(ground<0||ground>255||!Float.isFinite(horizon)||horizon< -1||horizon>256||!valid(red)||!valid(green)||!valid(blue)||!valid(density))throw new IllegalArgumentException("Invalid Lost Cities presentation profile");}
         private static boolean valid(float value){return Float.isFinite(value)&&value>=-1&&value<=1;}
-        @Override public void toBytes(ByteBuf buffer){buffer.writeInt(dimension);buffer.writeBoolean(city);buffer.writeInt(ground);buffer.writeFloat(horizon);buffer.writeFloat(red);buffer.writeFloat(green);buffer.writeFloat(blue);buffer.writeFloat(density);}
+        @Override public void toBytes(ByteBuf buffer){buffer.writeInt(dimension);buffer.writeBoolean(city);buffer.writeInt(ground);buffer.writeFloat(horizon);buffer.writeFloat(red);buffer.writeFloat(green);buffer.writeFloat(blue);buffer.writeFloat(density);if(permanentNight)buffer.writeBoolean(true);}
     }
     public static final class ReplyHandler implements IMessageHandler<Reply,IMessage> {
         @Override public IMessage onMessage(Reply message,MessageContext context){LostCities.proxy.receive(message,context.netHandler);return null;}

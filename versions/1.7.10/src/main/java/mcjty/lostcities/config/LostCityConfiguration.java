@@ -16,6 +16,9 @@ public class LostCityConfiguration {
      */
     public static final String CATEGORY_GENERAL = "general";
 
+    public static boolean SPOTLESS_CITIES = false;
+    public static boolean PERMANENT_NIGHT = false;
+
     public static final String ADDITIONAL_DIMENSIONS_COMMENT = "List of additional Lost City dimensions. Format '<id>:<profile>'";
     public static final String LIGHTING_UPDATE_COMMENT = "List of blocks for which a lighting update is needed";
     public static final String ASSET_COMMENT = "List of asset libraries loaded in the specified order. " +
@@ -76,6 +79,10 @@ public class LostCityConfiguration {
 
     public static String[] init(Configuration cfg) {
         cfg.addCustomCategoryComment(CATEGORY_GENERAL, "General settings");
+        SPOTLESS_CITIES = cfg.getBoolean("spotlessCities", CATEGORY_GENERAL, false,
+                "Disable generated ruins, rubble, explosions and debris for all profiles in new chunks.");
+        PERMANENT_NIGHT = cfg.getBoolean("permanentNight", CATEGORY_GENERAL, false,
+                "Keep the sky and daylight at midnight in dedicated Lost Cities dimensions. The world clock still advances.");
 
         int oldVersion = 0;
         if (cfg.hasKey(CATEGORY_GENERAL, "version")) {
@@ -93,7 +100,7 @@ public class LostCityConfiguration {
             mcjty.lostcities.compat.LegacyMaterials.providers.computeIfAbsent(pair[0].trim(),key->new java.util.ArrayList<>()).add(pair[1].trim());
         }
         OVERLAY_DIMENSIONS.clear();
-        for(String entry:cfg.getStringList("overlayDimensions",CATEGORY_GENERAL,new String[0],"Opt-in city generation in existing world types. Format dimensionId:profile. Native overworld generators and IChunkPrimerFactory implementations are supported. Only future chunks change.")){
+        for(String entry:cfg.getStringList("overlayDimensions",CATEGORY_GENERAL,new String[0],"Opt-in city generation in existing world types. Format dimensionId:profile. Native overworld generators and IChunkPrimerFactory implementations are supported. Superflat and unsupported generators keep their native generation. Only future chunks change.")){
             String[] pair=entry.split(":",2);if(pair.length!=2||pair[1].trim().isEmpty())throw new IllegalArgumentException("Invalid overlay dimension "+entry);
             int dimension=Integer.parseInt(pair[0].trim());if(OVERLAY_DIMENSIONS.put(dimension,pair[1].trim())!=null)throw new IllegalArgumentException("Duplicate overlay dimension "+dimension);
         }

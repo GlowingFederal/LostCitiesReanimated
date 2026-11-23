@@ -9,10 +9,15 @@ import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.ChunkPrimer;
 import net.minecraft.world.gen.*;
 import net.minecraftforge.event.world.WorldEvent;
+import java.util.Collections;
 import java.util.Random;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /** Installs before fresh spawn generation and before an existing world's first chunk load. */
 public final class TerrainOverlay {
+    private final Set<World> warnedWorlds = Collections.newSetFromMap(new WeakHashMap<>());
+
     @SubscribeEvent(priority=EventPriority.HIGHEST) public void spawn(WorldEvent.CreateSpawnPosition event){install(event.getWorld());}
     @SubscribeEvent(priority=EventPriority.HIGHEST) public void load(WorldEvent.Load event){install(event.getWorld());}
     private void install(World world){
@@ -20,13 +25,19 @@ public final class TerrainOverlay {
         if(world.getWorldInfo().getTerrainType() instanceof LostWorldType||mcjty.lostcities.dimensions.ModDimensions.dimensionProfileMap.containsKey(world.provider.getDimension()))return;
         WorldServer server=(WorldServer)world;
         ChunkProviderServer chunks=server.getChunkProvider();
-        IChunkGenerator original=chunks.chunkGenerator;
+        IChunkGenerator original = chunks == null ? null : chunks.chunkGenerator;
         if(original instanceof LostCityChunkGenerator)return;
-        IChunkPrimerFactory factory;
-        if(original instanceof IChunkPrimerFactory)factory=(IChunkPrimerFactory)original;
-        else if(original.getClass()==ChunkGeneratorOverworld.class)factory=new NativeTerrain((ChunkGeneratorOverworld)original);
-        else if(original.getClass().getName().equals("biomesoplenty.common.world.ChunkGeneratorOverworldBOP"))factory=new BopTerrain(original);
-        else throw new IllegalArgumentException("Lost Cities overlay for dimension "+world.provider.getDimension()+" requires the native overworld generator or IChunkPrimerFactory; found "+original.getClass().getName());
+        IChunkPrimerFactory factory = terrainFactory(original);
+        if (factory == null) {
+            if (warnedWorlds.add(world)) {
+                boolean flat = original instanceof ChunkGeneratorFlat || world.getWorldInfo().getTerrainType() == WorldType.FLAT;
+                String generator = original == null ? "unavailable" : original.getClass().getName();
+                mcjty.lostcities.LostCities.setup.getLogger().warn(
+                        "Skipping Lost Cities overlay in dimension {} ({}, generator: {}). Keeping the existing terrain generator.",
+                        world.provider.getDimension(), flat ? "Superflat" : "unsupported terrain", generator);
+            }
+            return;
+        }
         LostCityProfile profile=WorldTypeTools.getProfile(world);
         if(!profile.isDefault())throw new IllegalArgumentException("Lost Cities terrain overlays require a default-landscape profile, found "+profile.getName());
         MaterialWorldData data=MaterialWorldData.get(world);data.modern=true;data.markDirty();
@@ -36,6 +47,20 @@ public final class TerrainOverlay {
         chunks.chunkGenerator=generator;
         mcjty.lostcities.LostCities.setup.getLogger().info("Enabled Lost Cities overlay in dimension "+world.provider.getDimension()+" using "+profile.getName()+" over "+original.getClass().getName());
     }
+
+    private static IChunkPrimerFactory terrainFactory(IChunkGenerator generator) {
+        if (generator instanceof IChunkPrimerFactory) {
+            return (IChunkPrimerFactory) generator;
+        }
+        if (generator != null && generator.getClass() == ChunkGeneratorOverworld.class) {
+            return new NativeTerrain((ChunkGeneratorOverworld) generator);
+        }
+        if (generator != null && generator.getClass().getName().equals("biomesoplenty.common.world.ChunkGeneratorOverworldBOP")) {
+            return new BopTerrain(generator);
+        }
+        return null;
+    }
+
     private static final class NativeTerrain implements IChunkPrimerFactory {
         private final ChunkGeneratorOverworld generator;
         private final Random random;

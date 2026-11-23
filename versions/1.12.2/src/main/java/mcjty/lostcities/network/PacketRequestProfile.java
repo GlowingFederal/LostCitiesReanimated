@@ -1,10 +1,11 @@
 package mcjty.lostcities.network;
 
 import io.netty.buffer.ByteBuf;
-import mcjty.lostcities.config.LostCityProfile;
+import mcjty.lostcities.config.LostCityConfiguration;
+import mcjty.lostcities.dimensions.world.LostCityChunkGenerator;
+import mcjty.lostcities.dimensions.world.LostWorldProvider;
 import mcjty.lostcities.dimensions.world.WorldTypeTools;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -41,8 +42,10 @@ public class PacketRequestProfile implements IMessage {
         private void handle(PacketRequestProfile message, MessageContext ctx) {
             EntityPlayerMP player = ctx.getServerHandler().player;
             if(player==null||player.dimension!=message.dimension)return;
-            mcjty.lostcities.dimensions.world.LostCityChunkGenerator generator=WorldTypeTools.getLostCityChunkGenerator(player.world);
-            PacketHandler.INSTANCE.sendTo(new PacketReturnProfileToClient(message.dimension, generator==null?"":generator.getProfile().getName()), player);
+            LostCityChunkGenerator generator = WorldTypeTools.getLostCityChunkGenerator(player.world);
+            boolean permanentNight = LostCityConfiguration.PERMANENT_NIGHT && player.world.provider instanceof LostWorldProvider;
+            PacketHandler.INSTANCE.sendTo(new PacketReturnProfileToClient(message.dimension,
+                    generator == null ? "" : generator.getProfile().getName(), permanentNight), player);
         }
     }
 

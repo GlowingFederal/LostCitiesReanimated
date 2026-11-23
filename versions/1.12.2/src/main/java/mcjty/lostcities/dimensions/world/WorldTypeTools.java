@@ -19,7 +19,22 @@ public class WorldTypeTools {
 
     // A map which maps dimension id to the profile
     private static final Map<World, LostCityProfile> serverProfiles = new java.util.WeakHashMap<>();
-    private static final Map<Integer, LostCityProfile> profileMap = new java.util.LinkedHashMap<Integer,LostCityProfile>(16,.75F,true){@Override protected boolean removeEldestEntry(Map.Entry<Integer,LostCityProfile> entry){return size()>64;}};
+    private static final class ClientProfile {
+        private final LostCityProfile profile;
+        private final boolean permanentNight;
+
+        private ClientProfile(LostCityProfile profile, boolean permanentNight) {
+            this.profile = profile;
+            this.permanentNight = permanentNight;
+        }
+    }
+
+    private static final Map<Integer, ClientProfile> profileMap = new java.util.LinkedHashMap<Integer, ClientProfile>(16, .75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, ClientProfile> entry) {
+            return size() > 64;
+        }
+    };
     private static final java.util.Set<Integer> nonCityDimensions=new java.util.LinkedHashSet<>();
     private static final java.util.concurrent.atomic.AtomicInteger clientConnection = new java.util.concurrent.atomic.AtomicInteger();
     private static int appliedConnection;
@@ -74,8 +89,8 @@ public class WorldTypeTools {
             return profile;
         } else {
             applyClientConnection();
-            LostCityProfile cached = profileMap.get(world.provider.getDimension());
-            if (cached != null) return cached;
+            ClientProfile cached = profileMap.get(world.provider.getDimension());
+            if (cached != null) return cached.profile;
             // We don't know the information yet so we ask the server. We set a timeout to make sure this
             // message is not sent all the time
             long time = System.currentTimeMillis();
@@ -94,7 +109,8 @@ public class WorldTypeTools {
     }
 
     // Called client side when we get an answer from the server about our profile
-    public static void setProfileFromServer(int dimension, String profileName) {
+    public static void setProfileFromServer(int dimension, String profileName, boolean permanentNight, int connection) {
+        if (connection != clientConnection.get()) return;
         applyClientConnection();
         if(profileName.isEmpty()){
             profileMap.remove(dimension);nonCityDimensions.add(dimension);
@@ -106,11 +122,13 @@ public class WorldTypeTools {
         if (profile == null) {
             throw new RuntimeException("Cannot find profile '" + profileName + "' that the server is using! Please make client configs for Lost Cities compatible");
         }
-        profileMap.put(dimension, profile);
+        profileMap.put(dimension, new ClientProfile(profile, permanentNight));
     }
 
-    public static void setProfileFromServer(int dimension, String profileName, int connection) {
-        if (connection == clientConnection.get()) setProfileFromServer(dimension, profileName);
+    public static boolean isClientPermanentNight(int dimension) {
+        applyClientConnection();
+        ClientProfile profile = profileMap.get(dimension);
+        return profile != null && profile.permanentNight;
     }
 
     /**
@@ -138,6 +156,10 @@ public class WorldTypeTools {
             return true;
         }
         if (world.provider.getDimension() != 0) {
+            return false;
+        }
+        if (world.getWorldType() instanceof LostWorldTypeAdapter
+                && ((LostWorldTypeAdapter) world.getWorldType()).isFlatAdapter()) {
             return false;
         }
         return world.getWorldType() instanceof LostWorldType || world.getWorldType() instanceof LostWorldTypeBOP;

@@ -32,7 +32,16 @@ Primary, secondary and tertiary road settings and bounded intercity-highway sear
 
 Generation mode and material selections are saved per world/dimension. Changing a profile, asset pack or provider mapping can change newly generated terrain; it does not regenerate completed chunks.
 
-Normal-world integration uses the general `overlayDimensions` list, empty by default. Each entry is `dimensionId:profile`, for example `0:realistic`. This keeps the saved world type and native biome layers, installing Lost Cities before fresh spawn generation or an existing world’s first chunk load. Only future chunks change. Profiles must use the default landscape. Native overworld generators are supported directly; custom dimension generators must implement the target’s `IChunkPrimerFactory`. In this mode the selected profile controls city structures and native feature/population switches. The original overworld generator supplies base terrain and non-city biome surfaces, including its terrain settings. Unsupported generators fail with their class name instead of being replaced silently.
+## General settings
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `spotlessCities` | `false` | Set to `true` to suppress generation-time building ruins, street rubble (including its dirt and leaf layers), explosion craters and scattered explosion debris across all city profiles. Buildings, roads, railways and intentional terrain or asset details still generate. Only newly generated chunks are affected. |
+| `permanentNight` | `false` | Set to `true` to hold the sky and daylight at midnight in dedicated Lost Cities dimensions. The Overworld, including the Lost Cities world type and normal-world overlays, and other dimensions keep their usual day/night behavior. The shared world clock still advances. The server setting controls connected clients. |
+
+Normal-world integration uses the general `overlayDimensions` list, empty by default. Each entry is `dimensionId:profile`, for example `0:realistic`. This keeps the saved world type and native biome layers, installing Lost Cities before fresh spawn generation or an existing world's first chunk load. Only future chunks change. Profiles must use the default landscape. Native overworld generators are supported directly; custom dimension generators must implement the target's `IChunkPrimerFactory`. In this mode the selected profile controls city structures and native feature/population switches. The original overworld generator supplies base terrain and non-city biome surfaces, including its terrain settings. Superflat and other unsupported generators keep their native generation, with a warning in the log. The configured `lc_flat` world type also falls back to native Superflat generation.
+
+## City styles and landscapes
 
 Modern city styles inherit optional `parkblocks` values (`parkchance`, `avoidfoliage`, `parkborder`, `parkelevation`, `parkstreetthreshold`, `grass`), `streetblocks` values (`fountainchance`, `frontchance`), `corridorblocks.corridorchance`, and `profileOverrides.openLotParkChance`. Missing values use the selected profile. Floor and cellar values retain their constraint semantics. Probabilities, thresholds and palette characters are checked when assets load. Street slope parts use their `z1`/`z2` metadata to open the upper border.
 

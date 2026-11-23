@@ -15,7 +15,42 @@ public class LostWorldTypeAdapter extends LostWorldType {
 
     private final String otherWorldtype;
     private WorldType target(){for(WorldType type:WorldType.WORLD_TYPES)if(type!=null&&otherWorldtype.equals(type.getName()))return type;throw new IllegalArgumentException("Missing adapted world type "+otherWorldtype);}
+    public boolean isFlatAdapter() {
+        return WorldType.FLAT.getName().equals(otherWorldtype);
+    }
+
+    @Override
+    public boolean isCustomizable() {
+        return !isFlatAdapter() && super.isCustomizable();
+    }
+
+    @Override
+    public double getHorizon(World world) {
+        return isFlatAdapter() ? WorldType.FLAT.getHorizon(world) : super.getHorizon(world);
+    }
+
+    @Override
+    public int getMinimumSpawnHeight(World world) {
+        return isFlatAdapter() ? WorldType.FLAT.getMinimumSpawnHeight(world) : super.getMinimumSpawnHeight(world);
+    }
+
+    @Override
+    public int getSpawnFuzz(net.minecraft.world.WorldServer world, net.minecraft.server.MinecraftServer server) {
+        return isFlatAdapter() ? WorldType.FLAT.getSpawnFuzz(world, server) : super.getSpawnFuzz(world, server);
+    }
+
+    @Override
+    public BiomeProvider getBiomeProvider(World world) {
+        return isFlatAdapter() ? WorldType.FLAT.getBiomeProvider(world) : super.getBiomeProvider(world);
+    }
+
     @Override public IChunkGenerator getChunkGenerator(World world,String options){
+        if (isFlatAdapter()) {
+            mcjty.lostcities.LostCities.setup.getLogger().warn(
+                    "Skipping Lost Cities generation for lc_flat in dimension {}. Using the native Superflat generator.",
+                    world.provider.getDimension());
+            return WorldType.FLAT.getChunkGenerator(world, options);
+        }
         WorldType previous=world.getWorldInfo().getTerrainType();IChunkGenerator nativeGenerator;
         try{WorldType type=target();world.getWorldInfo().setTerrainType(type);nativeGenerator=type.getChunkGenerator(world,options);}finally{world.getWorldInfo().setTerrainType(previous);}
         if(!(nativeGenerator instanceof IChunkPrimerFactory))throw new IllegalArgumentException("Adapted world type "+otherWorldtype+" must implement IChunkPrimerFactory");

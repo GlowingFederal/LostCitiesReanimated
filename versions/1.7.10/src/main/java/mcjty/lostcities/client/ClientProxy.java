@@ -40,6 +40,12 @@ public final class ClientProxy extends CommonProxy {
         if(reply==null&&Minecraft.getMinecraft().getNetHandler()!=null){long now=System.currentTimeMillis();if(requestedDimension!=world.provider.dimensionId||now-requestAt>=2000){requestedDimension=world.provider.dimensionId;requestAt=now;ProfileNetwork.channel.sendToServer(new ProfileNetwork.Request(world.provider.dimensionId));}}
         return reply;
     }
+    @Override
+    public boolean isPermanentNight(World world) {
+        ProfileNetwork.Reply profile = profile(world);
+        return profile != null && profile.permanentNight;
+    }
+
     @Override public float horizon(World world){if(!world.isRemote)return super.horizon(world);ProfileNetwork.Reply profile=profile(world);return profile!=null&&profile.city?profile.horizon:-1;}
     @Override public int ground(World world){if(!world.isRemote)return super.ground(world);ProfileNetwork.Reply profile=profile(world);return profile!=null&&profile.city?profile.ground:64;}
     @SubscribeEvent public void fog(EntityViewRenderEvent.FogColors event){ProfileNetwork.Reply profile=profile(event.entity.worldObj);if(profile!=null&&profile.city){if(profile.red>=0)event.red=profile.red;if(profile.green>=0)event.green=profile.green;if(profile.blue>=0)event.blue=profile.blue;}}

@@ -282,6 +282,10 @@ public class LostCitiesTerrainGenerator extends NormalTerrainGenerator {
         // primer vs generating it here
         provider.rand.setSeed(chunkX * 257017164707L + chunkZ * 101754694003L);
 
+        if (LostCityConfiguration.SPOTLESS_CITIES) {
+            return;
+        }
+
         LostCityEvent.PreExplosionEvent event = new LostCityEvent.PreExplosionEvent(provider.worldObj, provider, chunkX, chunkZ, driver.getPrimer());
         if (!MinecraftForge.EVENT_BUS.post(event)) {
             if (info.getDamageArea().hasExplosions()) {
@@ -1038,7 +1042,7 @@ public class LostCitiesTerrainGenerator extends NormalTerrainGenerator {
             generateHighways(chunkX, chunkZ, info);
         }
 
-        if (info.profile.RUBBLELAYER) {
+        if (info.profile.RUBBLELAYER && !LostCityConfiguration.SPOTLESS_CITIES) {
             if (!info.hasBuilding || info.ruinHeight >= 0) {
                 generateRubble(chunkX, chunkZ, info);
             }
