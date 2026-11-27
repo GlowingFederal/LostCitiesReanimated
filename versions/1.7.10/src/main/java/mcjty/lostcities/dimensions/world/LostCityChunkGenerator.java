@@ -151,8 +151,15 @@ public final class LostCityChunkGenerator implements IChunkProvider, ILostChunkG
             BiomeGenBase[] biomes=worldObj.getWorldChunkManager().loadBlockGeneratorData(null,x*16,z*16,16,16);
             if(otherGenerator==null||city||!otherGenerator.replaceSurface(x,z,primer,biomes))terrainGenerator.replaceBlocksForBiome(x,z,primer,biomes);
             Block[] blocks=primer.blocks();byte[] metadata=primer.metadata();
-            if(profile.GENERATE_CAVES)mcjty.lostcities.compat.BetterCavesAdapter.generate(caves,this,worldObj,x,z,blocks,metadata);
-            if(profile.GENERATE_RAVINES&&(!city||!profile.PREVENT_LAKES_RAVINES_IN_CITIES))mcjty.lostcities.compat.BetterCavesAdapter.generate(ravines,this,worldObj,x,z,blocks,metadata);
+            // Carvers run after city placement and can cut through structures as well as terrain.
+            if (!LostCityConfiguration.SPOTLESS_CITIES || !isProtectedCityChunk(x, z)) {
+                if (profile.GENERATE_CAVES) {
+                    mcjty.lostcities.compat.BetterCavesAdapter.generate(caves, this, worldObj, x, z, blocks, metadata);
+                }
+                if (profile.GENERATE_RAVINES && (!city || !profile.PREVENT_LAKES_RAVINES_IN_CITIES)) {
+                    mcjty.lostcities.compat.BetterCavesAdapter.generate(ravines, this, worldObj, x, z, blocks, metadata);
+                }
+            }
             if(profile.GENERATE_MINESHAFTS)mineshafts.func_151539_a(this,worldObj,x,z,blocks);
             if(profile.GENERATE_VILLAGES&&(!city||!profile.PREVENT_VILLAGES_IN_CITIES))villages.func_151539_a(this,worldObj,x,z,blocks);
             if(profile.GENERATE_STRONGHOLDS)strongholds.func_151539_a(this,worldObj,x,z,blocks);
@@ -163,6 +170,40 @@ public final class LostCityChunkGenerator implements IChunkProvider, ILostChunkG
             chunk.generateSkylightMap();capturePendingNeighborhood(x,z);return chunk;
         } finally {leaveMetadata(x,z);materialData().markDirty();LegacyMaterials.restore(previous);mcjty.lostcities.assets.AssetContext.restore(previousAssets);terrainGenerator.restoreState(previousTerrain);mcjty.lostcities.core.GenerationScope.restore(previousOwner);}
     }
+    private boolean isProtectedCityChunk(int chunkX, int chunkZ) {
+        BuildingInfo info = BuildingInfo.getBuildingInfo(chunkX, chunkZ, this);
+        if (info.isCity || info.hasBuilding || info.getHighwayXLevel() >= 0 || info.getHighwayZLevel() >= 0
+                || info.getRailInfo().getType() != RailChunkType.NONE) {
+            return true;
+        }
+        if (info.railDungeon != null && (info.getZmin().getRailInfo().getType() == RailChunkType.HORIZONTAL
+                || info.getZmax().getRailInfo().getType() == RailChunkType.HORIZONTAL)) {
+            return true;
+        }
+        return (profile.isSpace() && info.hasMonorail())
+                || info.hasXBridge(this) != null || info.hasZBridge(this) != null
+                || (modernMode() && profile.modern.scattered && planning().scattered.at(chunkX, chunkZ) != null);
+    }
+
+    private boolean canPlaceLake(int x, int z) {
+        if (!LostCityConfiguration.SPOTLESS_CITIES) {
+            return true;
+        }
+        // WorldGenLakes uses a 16-by-16 area starting eight blocks before the supplied position.
+        int minX = (x - 8) >> 4;
+        int maxX = (x + 7) >> 4;
+        int minZ = (z - 8) >> 4;
+        int maxZ = (z + 7) >> 4;
+        for (int chunkX = minX; chunkX <= maxX; chunkX++) {
+            for (int chunkZ = minZ; chunkZ <= maxZ; chunkZ++) {
+                if (isProtectedCityChunk(chunkX, chunkZ)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     @Override public void populate(IChunkProvider provider,int cx,int cz){
         enterMetadata(cx,cz);
         int[] previousTerrain=terrainGenerator.captureState();
@@ -179,10 +220,20 @@ public final class LostCityChunkGenerator implements IChunkProvider, ILostChunkG
             if(profile.GENERATE_VILLAGES&&(!city||!profile.PREVENT_VILLAGES_IN_CITIES))village=villages.generateStructuresInChunk(worldObj,rand,cx,cz);
             if(profile.GENERATE_STRONGHOLDS)strongholds.generateStructuresInChunk(worldObj,rand,cx,cz);
             if(profile.GENERATE_SCATTERED)temples.generateStructuresInChunk(worldObj,rand,cx,cz);
-            if(profile.GENERATE_LAKES&&(!city||!profile.PREVENT_LAKES_RAVINES_IN_CITIES)&&!village&&rand.nextInt(4)==0&&TerrainGen.populate(provider,worldObj,rand,cx,cz,village,PopulateChunkEvent.Populate.EventType.LAKE))new WorldGenLakes(profile.getLiquidBlock().getBlock()).generate(worldObj,rand,x+rand.nextInt(16)+8,rand.nextInt(256),z+rand.nextInt(16)+8);
+            if (profile.GENERATE_LAKES && (!city || !profile.PREVENT_LAKES_RAVINES_IN_CITIES) && !village
+                    && rand.nextInt(4) == 0 && TerrainGen.populate(provider, worldObj, rand, cx, cz, village, PopulateChunkEvent.Populate.EventType.LAKE)) {
+                int lx = x + rand.nextInt(16) + 8;
+                int ly = rand.nextInt(256);
+                int lz = z + rand.nextInt(16) + 8;
+                if (canPlaceLake(lx, lz)) {
+                    new WorldGenLakes(profile.getLiquidBlock().getBlock()).generate(worldObj, rand, lx, ly, lz);
+                }
+            }
             if(profile.GENERATE_LAKES&&(!city||!profile.PREVENT_LAKES_RAVINES_IN_CITIES)&&!village&&rand.nextInt(8)==0&&TerrainGen.populate(provider,worldObj,rand,cx,cz,village,PopulateChunkEvent.Populate.EventType.LAVA)){
                 int lx=x+rand.nextInt(16)+8,ly=rand.nextInt(rand.nextInt(248)+8),lz=z+rand.nextInt(16)+8;
-                if(ly<63||rand.nextInt(10)==0)new WorldGenLakes(Blocks.lava).generate(worldObj,rand,lx,ly,lz);
+                if ((ly < 63 || rand.nextInt(10) == 0) && canPlaceLake(lx, lz)) {
+                    new WorldGenLakes(Blocks.lava).generate(worldObj, rand, lx, ly, lz);
+                }
             }
             if(profile.GENERATE_DUNGEONS&&TerrainGen.populate(provider,worldObj,rand,cx,cz,village,PopulateChunkEvent.Populate.EventType.DUNGEON))for(int i=0;i<8;i++)new WorldGenDungeons().generate(worldObj,rand,x+rand.nextInt(16)+8,rand.nextInt(256),z+rand.nextInt(16)+8);
             BiomeGenBase biome=worldObj.getBiomeGenForCoords(x+16,z+16);biome.decorate(worldObj,rand,x,z);
@@ -200,74 +251,65 @@ public final class LostCityChunkGenerator implements IChunkProvider, ILostChunkG
         } finally {leaveMetadata(cx,cz);materialData().markDirty();LegacyMaterials.restore(previous);mcjty.lostcities.assets.AssetContext.restore(previousAssets);terrainGenerator.restoreState(previousTerrain);mcjty.lostcities.core.GenerationScope.restore(previousOwner);BlockFalling.fallInstantly=falling;}
     }
 
-    private void generateVines(int chunkX,int chunkZ) {
-        int cx = chunkX * 16;
-        int cz = chunkZ * 16;
-        BuildingInfo info = BuildingInfo.getBuildingInfo(chunkX,chunkZ,this);
+    private void generateVines(int chunkX, int chunkZ) {
+        if (LostCityConfiguration.SPOTLESS_CITIES) {
+            return;
+        }
+        BuildingInfo info = BuildingInfo.getBuildingInfo(chunkX, chunkZ, this);
+        BuildingInfo east = info.getXmax();
+        BuildingInfo south = info.getZmax();
+        generateWallVines(info, east, Facing.EAST);
+        generateWallVines(east, info, Facing.WEST);
+        generateWallVines(info, south, Facing.SOUTH);
+        generateWallVines(south, info, Facing.NORTH);
+    }
 
-        if (info.hasBuilding) {
-            BuildingInfo adjacent = info.getXmax();
-            int bottom = Math.max(adjacent.getCityGroundLevel() + 3, adjacent.hasBuilding ? adjacent.getMaxHeight() : (adjacent.getCityGroundLevel() + 3));
-            for (int z = 0; z < 15; z++) {
-                for (int y = bottom; y < (info.getMaxHeight()); y++) {
-                    if (rand.nextFloat() < profile.VINE_CHANCE) {
-                        createVineStrip(rand, worldObj, bottom, 2, new BlockPos(cx + 16, y, cz + z), new BlockPos(cx + 15, y, cz + z));
-                    }
-                }
-            }
+    private void generateWallVines(BuildingInfo building, BuildingInfo adjacent, Facing face) {
+        float chance = building.profile.VINE_CHANCE;
+        if (!building.hasBuilding || chance <= 0) {
+            return;
         }
-        if (info.getXmax().hasBuilding) {
-            BuildingInfo adjacent = info.getXmax();
-            int bottom = Math.max(info.getCityGroundLevel() + 3, info.hasBuilding ? info.getMaxHeight() : (info.getCityGroundLevel() + 3));
-            for (int z = 0; z < 15; z++) {
-                for (int y = bottom; y < (adjacent.getMaxHeight()); y++) {
-                    if (rand.nextFloat() < profile.VINE_CHANCE) {
-                        createVineStrip(rand, worldObj, bottom, 8, new BlockPos(cx + 15, y, cz + z), new BlockPos(cx + 16, y, cz + z));
-                    }
-                }
-            }
+        int bottom = Math.max(0, adjacent.getCityGroundLevel() + 3);
+        if (adjacent.hasBuilding) {
+            bottom = Math.max(bottom, adjacent.getMaxHeight());
         }
-
-        if (info.hasBuilding) {
-            BuildingInfo adjacent = info.getZmax();
-            int bottom = Math.max(adjacent.getCityGroundLevel() + 3, adjacent.hasBuilding ? adjacent.getMaxHeight() : (adjacent.getCityGroundLevel() + 3));
-            for (int x = 0; x < 15; x++) {
-                for (int y = bottom; y < (info.getMaxHeight()); y++) {
-                    if (rand.nextFloat() < profile.VINE_CHANCE) {
-                        createVineStrip(rand, worldObj, bottom, 4, new BlockPos(cx + x, y, cz + 16), new BlockPos(cx + x, y, cz + 15));
-                    }
-                }
-            }
-        }
-        if (info.getZmax().hasBuilding) {
-            BuildingInfo adjacent = info.getZmax();
-            int bottom = Math.max(info.getCityGroundLevel() + 3, info.hasBuilding ? info.getMaxHeight() : (info.getCityGroundLevel() + 3));
-            for (int x = 0; x < 15; x++) {
-                for (int y = bottom; y < (adjacent.getMaxHeight()); y++) {
-                    if (rand.nextFloat() < profile.VINE_CHANCE) {
-                        createVineStrip(rand, worldObj, bottom, 1, new BlockPos(cx + x, y, cz + 15), new BlockPos(cx + x, y, cz + 16));
-                    }
+        int top = Math.min(256, building.getMaxHeight());
+        int wallX = building.chunkX * 16 + (face == Facing.EAST ? 15 : 0);
+        int wallZ = building.chunkZ * 16 + (face == Facing.SOUTH ? 15 : 0);
+        boolean alongZ = face.getXOffset() != 0;
+        for (int offset = 0; offset < 16; offset++) {
+            int x = wallX + (alongZ ? 0 : offset);
+            int z = wallZ + (alongZ ? offset : 0);
+            for (int y = bottom; y < top; y++) {
+                if (rand.nextFloat() < chance) {
+                    createVineStrip(bottom, face, new BlockPos(x, y, z).offset(face));
                 }
             }
         }
     }
 
-    private void createVineStrip(Random random, World world, int bottom, int direction, BlockPos pos, BlockPos vineHolderPos) {
-        if (world.isAirBlock(vineHolderPos.getX(),vineHolderPos.getY(),vineHolderPos.getZ())) {
+    private void createVineStrip(int bottom, Facing face, BlockPos pos) {
+        int side = face.ordinal();
+        if (!Blocks.vine.canPlaceBlockOnSide(worldObj, pos.getX(), pos.getY(), pos.getZ(), side)) {
             return;
         }
-        if (!world.isAirBlock(pos.getX(),pos.getY(),pos.getZ())) {
-            return;
-        }
-        world.setBlock(pos.getX(),pos.getY(),pos.getZ(),Blocks.vine,direction,2);
-        pos = pos.down();
-        while (pos.getY() >= bottom && random.nextFloat() < .8f) {
-            if (!world.isAirBlock(pos.getX(),pos.getY(),pos.getZ())) {
-                return;
-            }
-            world.setBlock(pos.getX(),pos.getY(),pos.getZ(),Blocks.vine,direction,2);
+        int attachment = Blocks.vine.onBlockPlaced(worldObj, pos.getX(), pos.getY(), pos.getZ(), side, .5f, .5f, .5f, 0);
+        while (placeVine(pos, attachment)) {
             pos = pos.down();
+            if (pos.getY() < bottom || rand.nextFloat() >= .8f) {
+                break;
+            }
         }
+    }
+
+    private boolean placeVine(BlockPos pos, int attachment) {
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        if (worldObj.getBlock(x, y, z) == Blocks.vine) {
+            int old = worldObj.getBlockMetadata(x, y, z);
+            int combined = old | attachment;
+            return old == combined || worldObj.setBlockMetadataWithNotify(x, y, z, combined, 2);
+        }
+        return worldObj.isAirBlock(x, y, z) && worldObj.setBlock(x, y, z, Blocks.vine, attachment, 2);
     }
 
     private java.util.function.Predicate<BlockPos> editorBounds(int x,int z,int y,int width,int depth,int height){return pos->pos.getX()>=x*16&&pos.getX()<x*16+width&&pos.getZ()>=z*16&&pos.getZ()<z*16+depth&&pos.getY()>=y&&pos.getY()<y+height;}

@@ -80,7 +80,7 @@ public class LostCityConfiguration {
     public static String[] init(Configuration cfg) {
         cfg.addCustomCategoryComment(CATEGORY_GENERAL, "General settings");
         SPOTLESS_CITIES = cfg.getBoolean("spotlessCities", CATEGORY_GENERAL, false,
-                "Disable generated ruins, rubble, explosions and debris for all profiles in new chunks.");
+                "Disable generated ruins, rubble, explosions, debris and wall vines for all profiles, and protect new city structures from caves, ravines and lakes.");
         PERMANENT_NIGHT = cfg.getBoolean("permanentNight", CATEGORY_GENERAL, false,
                 "Keep the sky and daylight at midnight in dedicated Lost Cities dimensions. The world clock still advances.");
 

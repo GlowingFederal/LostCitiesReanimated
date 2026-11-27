@@ -1027,7 +1027,7 @@ public class LostCitiesTerrainGenerator extends NormalTerrainGenerator {
         LostCityEvent.PostGenCityChunkEvent postevent = new LostCityEvent.PostGenCityChunkEvent(provider.worldObj, provider, chunkX, chunkZ, driver.getPrimer());
         MinecraftForge.EVENT_BUS.post(postevent);
 
-        if (info.profile.RUINS) {
+        if (!LostCityConfiguration.SPOTLESS_CITIES && info.profile.RUINS) {
             generateRuins(info);
         }
 
