@@ -63,9 +63,9 @@ public final class TerrainOverlay {
         NativeTerrain(ChunkProviderGenerate generator){
             this.generator=generator;
             try{
-                java.lang.reflect.Field found=null;
-                for(java.lang.reflect.Field field:ChunkProviderGenerate.class.getDeclaredFields())if(field.getType()==Random.class){if(found!=null)throw new IllegalStateException("Ambiguous native terrain random");found=field;}
-                if(found==null)throw new IllegalStateException("Missing native terrain random");found.setAccessible(true);random=(Random)found.get(generator);
+                java.lang.reflect.Field field = cpw.mods.fml.relauncher.ReflectionHelper.findField(
+                        ChunkProviderGenerate.class, "rand", "field_73220_k");
+                random = (Random) field.get(generator);
             }catch(ReflectiveOperationException error){throw new IllegalStateException("Cannot access native terrain random",error);}
         }
         private void seed(int x,int z){random.setSeed(x*341873128712L+z*132897987541L);}

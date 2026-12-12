@@ -67,9 +67,8 @@ public final class TerrainOverlay {
         NativeTerrain(ChunkGeneratorOverworld generator){
             this.generator=generator;
             try{
-                java.lang.reflect.Field found=null;
-                for(java.lang.reflect.Field field:ChunkGeneratorOverworld.class.getDeclaredFields())if(field.getType()==Random.class){if(found!=null)throw new IllegalStateException("Ambiguous native terrain random");found=field;}
-                if(found==null)throw new IllegalStateException("Missing native terrain random");found.setAccessible(true);random=(Random)found.get(generator);
+                random = (Random) NativeFields.instanceField(ChunkGeneratorOverworld.class, Random.class,
+                        "rand", "field_185990_i").get(generator);
             }catch(ReflectiveOperationException error){throw new IllegalStateException("Cannot access native terrain random",error);}
         }
         private void seed(int x,int z){random.setSeed(x*341873128712L+z*132897987541L);}

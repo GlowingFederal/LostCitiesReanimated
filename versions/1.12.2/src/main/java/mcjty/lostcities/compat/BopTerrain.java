@@ -7,7 +7,6 @@ import net.minecraft.world.chunk.ChunkPrimer;
 import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraft.world.gen.structure.*;
 import java.lang.invoke.*;
-import java.lang.reflect.*;
 import java.util.*;
 
 /** Optional boundary to BOP 7's actual terrain and structure instances; no provider classes are bundled. */
@@ -17,20 +16,22 @@ final class BopTerrain implements IChunkPrimerFactory {
     private final Map<String,MapGenStructure> structures=new HashMap<>();
     BopTerrain(IChunkGenerator generator){
         try {
-            Class<?> type=generator.getClass();Random found=null;
-            for(Field field:type.getDeclaredFields()){
-                if(Modifier.isStatic(field.getModifiers()))continue;
-                if(field.getType()==Random.class){field.setAccessible(true);if(found!=null)throw new IllegalStateException("Ambiguous BOP terrain random");found=(Random)field.get(generator);}
-                if(MapGenStructure.class.isAssignableFrom(field.getType())){
-                    field.setAccessible(true);MapGenStructure value=(MapGenStructure)field.get(generator);
-                    String key=value instanceof MapGenStronghold?"stronghold":value instanceof MapGenVillage?"village":value instanceof MapGenMineshaft?"mineshaft":value instanceof MapGenScatteredFeature?"temple":value instanceof StructureOceanMonument?"monument":value instanceof WoodlandMansion?"mansion":null;
-                    if(key!=null&&structures.put(key,value)!=null)throw new IllegalStateException("Ambiguous BOP structure "+key);
-                }
-            }
-            if(found==null)throw new IllegalStateException("Missing BOP terrain random");random=found;
+            Class<?> type = generator.getClass();
+            random = (Random) NativeFields.instanceField(type, Random.class, "rand").get(generator);
+            addStructure(generator, "stronghold", MapGenStronghold.class, "strongholdGenerator");
+            addStructure(generator, "village", MapGenVillage.class, "villageGenerator");
+            addStructure(generator, "mineshaft", MapGenMineshaft.class, "mineshaftGenerator");
+            addStructure(generator, "temple", MapGenScatteredFeature.class, "scatteredFeatureGenerator");
+            addStructure(generator, "monument", StructureOceanMonument.class, "oceanMonumentGenerator");
+            addStructure(generator, "mansion", WoodlandMansion.class, "woodlandMansionGenerator");
             terrain=MethodHandles.lookup().unreflect(type.getMethod("setChunkAirStoneWater",int.class,int.class,ChunkPrimer.class)).bindTo(generator);
             surface=MethodHandles.lookup().unreflect(type.getMethod("replaceBlocksForBiome",int.class,int.class,ChunkPrimer.class,Biome[].class)).bindTo(generator);
         }catch(ReflectiveOperationException error){throw new IllegalStateException("Unsupported Biomes O' Plenty terrain API",error);}
+    }
+    private void addStructure(IChunkGenerator generator, String feature, Class<? extends MapGenStructure> type,
+                              String fieldName) throws ReflectiveOperationException {
+        MapGenStructure structure = type.cast(NativeFields.instanceField(generator.getClass(), type, fieldName).get(generator));
+        if (structure != null) structures.put(feature, structure);
     }
     private void seed(int x,int z){random.setSeed(x*341873128712L+z*132897987541L);}
     @Override public void fillChunk(int x,int z,ChunkPrimer primer){seed(x,z);try{terrain.invokeExact(x,z,primer);}catch(Throwable error){throw new IllegalStateException("BOP base terrain failed at "+x+","+z,error);}}
