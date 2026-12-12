@@ -94,6 +94,7 @@ public class LostCityConfiguration {
         cfg.getCategory(CATEGORY_GENERAL).put("version", versionProperty);
 
         mcjty.lostcities.compat.LegacyMaterials.useUab=cfg.getBoolean("useUab","materials",true,"Use equivalent registered UAB blocks when available.");
+        mcjty.lostcities.compat.LegacyMaterials.useChisel = cfg.getBoolean("useChisel", "materials", true, "Use registered Chisel materials in the built-in Chisel palette.");
         mcjty.lostcities.compat.LegacyMaterials.substitutions=cfg.getBoolean("automaticSubstitution","materials",true,"Use safe native material/shape substitutes for unavailable blocks.");
         for(String mapping:cfg.getStringList("blockProviders","materials",new String[0],"Explicit semantic providers: minecraft:material=>modid:block[@metadata][properties]. Order is significant.")){
             String[] pair=mapping.split("=>",2);if(pair.length!=2)throw new IllegalArgumentException("Invalid block provider "+mapping);

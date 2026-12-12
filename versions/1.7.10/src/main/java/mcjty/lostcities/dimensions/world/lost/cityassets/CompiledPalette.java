@@ -109,7 +109,7 @@ public class CompiledPalette {
                 if(raw instanceof Palette.Material)info.singleContainer=mcjty.lostcities.materials.BlockSpec.parse(((Palette.Material)raw).source).id.equals("minecraft:barrel");
                 if(emptyInfo(info))explicitInformation.remove(character);else explicitInformation.put(character,info);
             }
-            for(Map.Entry<String,String> entry:layer.rawDamage.entrySet())damagedToBlock.put(mcjty.lostcities.legacy.LegacyStates.IDS.get(mcjty.lostcities.varia.Tools.stringToState(entry.getKey())),mcjty.lostcities.legacy.LegacyStates.IDS.get(mcjty.lostcities.varia.Tools.stringToState(entry.getValue())));
+            for(Map.Entry<String,String> entry:layer.rawDamage.entrySet())damagedToBlock.put(mcjty.lostcities.legacy.LegacyStates.IDS.get(mcjty.lostcities.compat.LegacyMaterials.resolvePalette(entry.getKey())),mcjty.lostcities.legacy.LegacyStates.IDS.get(mcjty.lostcities.compat.LegacyMaterials.resolvePalette(entry.getValue())));
             for(Map.Entry<LegacyState,LegacyState> entry:layer.getDamaged().entrySet())damagedToBlock.put(mcjty.lostcities.legacy.LegacyStates.IDS.get(entry.getKey()),mcjty.lostcities.legacy.LegacyStates.IDS.get(entry.getValue()));
         }
         java.util.List<Character> ordered=mcjty.lostcities.assets.PaletteAliases.resolve(aliases,palette);

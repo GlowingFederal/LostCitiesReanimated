@@ -24,7 +24,7 @@ public class Palette implements ILostCityAsset {
     private String name;
     final Map<Character, Object> palette = new HashMap<>();
     final Map<String, String> rawDamage = new HashMap<>();
-    public static final class Material { public final String source; public Material(String source) { this.source = source; } public LegacyState resolve() { return Tools.stringToState(source); } }
+    public static final class Material { public final String source; public Material(String source) { this.source = source; } public LegacyState resolve() { return mcjty.lostcities.compat.LegacyMaterials.resolvePalette(source); } }
     private final Map<LegacyState, LegacyState> damaged = new HashMap<>();
     private final Map<Character, String> mobIds = new HashMap<>(); // For spawners
     private final Map<Character, String> lootTables = new HashMap<>(); // For chests

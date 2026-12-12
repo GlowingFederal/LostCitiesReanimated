@@ -12,9 +12,31 @@ public final class LegacyMaterials implements MaterialResolver.Registry<LegacySt
     private static final ThreadLocal<MaterialResolver<LegacyState>> CURRENT=new ThreadLocal<>();
     private static MaterialResolver<LegacyState> defaults;
     public static boolean useUab=true,substitutions=true;
+    public static boolean useChisel = true;
+    public static boolean useUndergroundBiomes;
     public static final Map<String,List<String>> providers=new TreeMap<>();
     public static MaterialResolver<LegacyState> create(){return new MaterialResolver<>(new LegacyMaterials(),useUab,substitutions,providers,message->LostCities.setup.getLogger().debug(message));}
     public static LegacyState resolve(String source){MaterialResolver<LegacyState> current=CURRENT.get();if(current==null){if(defaults==null)defaults=create();current=defaults;}return current.resolve(source);}
+
+    public static LegacyState resolvePalette(String source) {
+        if (source.startsWith("chisel:")) {
+            BlockSpec spec = BlockSpec.parse(source);
+            BlockSpec legacy = ChiselConcrete.legacyEquivalent(spec);
+            if (legacy != null) {
+                if (useChisel) {
+                    LegacyState exact = nativeState(spec);
+                    if (exact != null) return exact;
+                    if (providers.containsKey(spec.id)) return resolve(source);
+                    LegacyState alternative = nativeState(legacy);
+                    if (alternative != null) return alternative;
+                }
+                return LegacyStates.state(Blocks.stonebrick);
+            }
+        }
+        LegacyState state = resolve(source);
+        // Terrain and explicit non-vanilla palette entries keep their own materials.
+        return useUndergroundBiomes && source.startsWith("minecraft:") ? UndergroundBiomesMasonry.substitute(state) : state;
+    }
     public static MaterialResolver<LegacyState> bind(MaterialResolver<LegacyState> current){MaterialResolver<LegacyState> previous=CURRENT.get();CURRENT.set(current);return previous;}
     public static void restore(MaterialResolver<LegacyState> previous){if(previous==null)CURRENT.remove();else CURRENT.set(previous);}
 

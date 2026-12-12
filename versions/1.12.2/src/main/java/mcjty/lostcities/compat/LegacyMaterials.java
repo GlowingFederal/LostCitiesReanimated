@@ -2,6 +2,7 @@ package mcjty.lostcities.compat;
 
 import mcjty.lostcities.LostCities;
 import mcjty.lostcities.materials.BlockSpec;
+import mcjty.lostcities.materials.ChiselConcrete;
 import mcjty.lostcities.materials.MaterialResolver;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSlab;
@@ -17,6 +18,7 @@ public final class LegacyMaterials implements MaterialResolver.Registry<IBlockSt
     private static final ThreadLocal<MaterialResolver<IBlockState>> CURRENT = new ThreadLocal<>();
     private static MaterialResolver<IBlockState> defaults;
     public static boolean useUab = true;
+    public static boolean useChisel = true;
     public static boolean substitutions = true;
     public static final Map<String, List<String>> providers = new TreeMap<>();
 
@@ -31,6 +33,21 @@ public final class LegacyMaterials implements MaterialResolver.Registry<IBlockSt
             resolver = defaults;
         }
         return resolver.resolve(source);
+    }
+
+    public static IBlockState resolvePalette(String source) {
+        if (source.startsWith("chisel:")) {
+            BlockSpec spec = BlockSpec.parse(source);
+            if (ChiselConcrete.legacyEquivalent(spec) != null) {
+                if (useChisel) {
+                    IBlockState exact = nativeState(spec);
+                    if (exact != null) return exact;
+                    if (providers.containsKey(spec.id)) return resolve(source);
+                }
+                return Blocks.STONEBRICK.getDefaultState();
+            }
+        }
+        return resolve(source);
     }
     public static MaterialResolver<IBlockState> bind(MaterialResolver<IBlockState> resolver) {
         MaterialResolver<IBlockState> previous = CURRENT.get();

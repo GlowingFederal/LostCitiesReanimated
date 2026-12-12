@@ -57,7 +57,41 @@ The additional spheres and cavernspheres landscape types use native overworld/ca
 
 Native operator editor commands use the sender world and its asset/material/generation scope. Part placement shares the production palette and functional-marker path; exports contain exact native block metadata, native block-entity SNBT and local palettes. Building exports include six-block floor parts and a selectable building definition. Exported block-entity data uses the reserved tag object field $snbt; placement reads it through the native NBT parser and retains destination identity and coordinates. Existing JSON tag objects remain supported. Editor export counts must fit the native height; these tools require permission level 2.
 
-Special-bed travel on both targets searches at most 64 destination chunks. The native destination keeps priority for a matching special bed, then safe standing space, with a bounded floor/headroom fallback in void or liquid-only areas. Disabled spheres do not initialize a building palette, avoiding a recursive height-planning cycle. Explicit editor placement supplies its own structure context while retaining the profile controls for loot and spawners.
+Special-bed travel on both targets searches at most 64 destination chunks. The native destination keeps priority for a matching special bed, then safe standing space, with a bounded floor/headroom fallback in void or liquid-only areas. Explicit editor placement supplies its own structure context while retaining the profile controls for loot and spawners.
+
+### Sphere terrain and native structures
+
+Biosphere and Space resolve terrain materials from the sphere center's city style independently of building placement. This breaks a dependency cycle where building and railway planning needed the height of terrain that was still selecting its building palette. The sphere's `inner` palette character must resolve to a placeable terrain material. If it resolves to air, a legacy command-block carving marker or an absent entry, generation uses the profile's base block. Glass and border materials use the same center palette, with native glass and the resolved base as fallbacks. Surface passes use the sphere's fill on the inside and the outside profile's base and water level on the outside. Saved terrain remains as generated. [#6](https://github.com/GlowingFederal/LostCitiesReanimated/issues/6)
+
+The 1.12.2 query for native mansions and monuments binds `MapGenStructure.canSpawnStructureAtCoords(int, int)` or its SRG name `func_75047_a` and dispatches to the active structure generator. The world field and the native terrain random field likewise use their mapped names. This keeps extra members added by transformers out of method and field discovery. [#5](https://github.com/GlowingFederal/LostCitiesReanimated/issues/5)
+
+### Optional architectural palettes
+
+In `config/lostcities/general.cfg`, `materials.useChisel` defaults to `true` on both legacy targets. The built-in Chisel palette resolves individual entries. The 1.12.2 target uses original Chisel's `concrete_gray`, `concrete_lightgray`, `concrete_white` and their second pattern banks. On 1.7.10 the exact state takes priority when present, then the equivalent registered by original Chisel 2 and GTNH Chisel.
+
+| Chisel palette entry | 1.7.10 material |
+| --- | --- |
+| Gray pattern `concrete_gray@2` | `chisel:concrete@2`, double-slab pattern |
+| Gray pattern `concrete_gray1@8` | `chisel:concrete@3`, masonry blocks |
+| Light gray pattern `concrete_lightgray@2` | `chisel:concrete@0`, smooth concrete |
+| Light gray pattern `concrete_lightgray1@8` | `chisel:concrete@1`, concrete block pattern |
+| Weathered light gray `concrete_lightgray@7` | `chisel:concrete@7`, weathered masonry |
+| White patterns `concrete_white@2` and `concrete_white1@8` | `chisel:marble@4` and `@5`, finished panels and blocks |
+
+Explicit `materials.blockProviders` mappings take precedence when the exact Chisel material is absent. Unavailable or disabled Chisel entries use vanilla stone bricks when no provider mapping applies. Palette shapes authored as native slabs, stairs and walls remain compatible with the masonry integration below. [#4](https://github.com/GlowingFederal/LostCitiesReanimated/issues/4)
+
+On Forge 1.7.10, set `materials.useUndergroundBiomes=true` to use Underground Biomes Constructs 0.9.x masonry. It defaults to `false`. The mappings apply to compiled city palettes, including building and part overrides, weighted choices, foundations, facades, trim, roads and damage entries. The same andesite index is used throughout the palette for consistency. Smooth surfaces use the dependency's plain finished stone texture. The dependency has no matching cracked or mossy andesite masonry, so explicitly cracked and mossy vanilla accents retain their textures and the damage map continues to apply.
+
+| Vanilla architectural state | Underground Biomes state |
+| --- | --- |
+| Stone bricks | `UndergroundBiomes:igneousStoneBrick@3` |
+| Smooth stone surfaces | `UndergroundBiomes:igneousStone@3` |
+| Smooth and brick half slabs | `igneousStoneHalfSlab` and `igneousStoneBrickHalfSlab`, metadata 3 or 11 |
+| Smooth and brick double slabs | `igneousStoneFullSlab` and `igneousStoneBrickFullSlab`, metadata 3 |
+| Stone brick stairs | `stairs.tile.igneousStoneBrick1`, original facing and half in bits 0–2 and andesite in bit 3 |
+| Plain masonry walls | `wall.tile.igneousStoneBrick@3` |
+
+Each unavailable shape falls back to its native state. Raw geology, terrain, other material families and explicit modded palette entries are preserved. Chisel retains its own decorative materials when both integrations are active. Changes to these settings apply to new generation. Existing chunks retain their stored blocks and need their original mods to render those blocks. [#3](https://github.com/GlowingFederal/LostCitiesReanimated/issues/3)
 
 Editor deferred work follows native population ownership: a part contained in one chunk can enqueue work in that chunk and its west, north and northwest owners. Before placement, stale tags, loot, spawners, saplings and lighting jobs are removed only inside the part's bounds. Completion visits those same four owners, processes only positions inside the edit and saves the remaining queues. Torch orientation work is local to the part's chunk and uses the same bounds filtering. Ordinary population continues to process its complete owner queue. Profile loot/spawner switches and the configured empty-chest chance still apply to explicit placement.
 
