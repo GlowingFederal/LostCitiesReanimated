@@ -38,9 +38,9 @@ public class SpaceTerrainGenerator {
         LostCityProfile profile = provider.getProfile();
         LostCityProfile profileOut = provider.getOutsideProfile();
         boolean outsideLandscape = profile.CITYSPHERE_LANDSCAPE_OUTSIDE;
-        Character baseLiquid = terrainGenerator.liquidChar;
-        Character baseChar = terrainGenerator.baseChar;
-        char airChar = LostCitiesTerrainGenerator.airChar;
+        char outsideBase = (char) Block.BLOCK_STATE_IDS.get(profileOut.getBaseBlock());
+        char outsideLiquid = (char) Block.BLOCK_STATE_IDS.get(profileOut.getLiquidBlock());
+        char air = LostCitiesTerrainGenerator.airChar;
 
         this.surfaceBuffer = this.surfaceNoise.getRegion(this.surfaceBuffer, (chunkX * 16), (chunkZ * 16), 16, 16, 1.0 / 16.0, 1.0 / 16.0, 1.0D);
 
@@ -49,22 +49,22 @@ public class SpaceTerrainGenerator {
             BlockPos cc = sphere.getCenterPos();
             int cx = cc.getX() - chunkX * 16;
             int cz = cc.getZ() - chunkZ * 16;
-            fillSphere(cx, profile.GROUNDLEVEL, cz, (int) radius, sphere.getGlassBlock(), sphere.getBaseBlock(), sphere.getSideBlock(), baseLiquid, baseChar, outsideLandscape);
+            fillSphere(cx, profile.GROUNDLEVEL, cz, (int) radius, sphere.getGlassBlock(), sphere.getBaseBlock(), sphere.getSideBlock(), terrainGenerator.liquidChar, outsideBase, outsideLiquid, outsideLandscape);
         } else if (outsideLandscape) {
             int waterLevel = profileOut.GROUNDLEVEL - profileOut.WATERLEVEL_OFFSET;
             for (int x = 0 ; x < 16 ; x++) {
                 for (int z = 0 ; z < 16 ; z++) {
                     double vr = profile.CITYSPHERE_OUTSIDE_SURFACE_VARIATION < 0.01f ? 0 : surfaceBuffer[x + z * 16] / profile.CITYSPHERE_OUTSIDE_SURFACE_VARIATION;
                     driver.current(x, 0, z);
-                    for (int y = 0; y <= Math.max(waterLevel, profileOut.GROUNDLEVEL + 30) ; y++) {
+                    for (int y = 0; y <= Math.min(255, Math.max(waterLevel, (int) (vr + profileOut.GROUNDLEVEL))) ; y++) {
                         if (y == 0) {
                             driver.add(LostCitiesTerrainGenerator.bedrockChar);
                         } else if (y <= vr + profileOut.GROUNDLEVEL) {
-                            driver.add(terrainGenerator.baseChar);
+                            driver.add(outsideBase);
                         } else if (y <= waterLevel) {
-                            driver.add(baseLiquid);
+                            driver.add(outsideLiquid);
                         } else {
-                            driver.add(airChar);
+                            driver.add(air);
                         }
                     }
                 }
@@ -73,7 +73,7 @@ public class SpaceTerrainGenerator {
     }
 
     private void fillSphere(int centerx, int centery, int centerz, int radius,
-                            char glass, char block, char sideBlock, char liquidChar, char baseChar, boolean outsideLandscape) {
+                            char glass, char block, char sideBlock, char liquidChar, char outsideBase, char outsideLiquid, boolean outsideLandscape) {
         double sqradius = radius * radius;
         double sqradiusOffset = (radius-2) * (radius-2);
         LostCityProfile profile = provider.getProfile();
@@ -89,7 +89,8 @@ public class SpaceTerrainGenerator {
                 double vr = profile.CITYSPHERE_SURFACE_VARIATION < 0.01f ? 0 : surfaceBuffer[x + z * 16] / profile.CITYSPHERE_SURFACE_VARIATION;
                 if (outsideLandscape) {
                     driver.current(x, 0, z);
-                    for (int y = 0 ; y <= Math.max(Math.min(centery+radius, 255), waterLevel) ; y++) {
+                    int top = Math.max(centery + radius, Math.max(waterLevelOut, (int) (vo + profileOut.GROUNDLEVEL)));
+                    for (int y = 0; y <= Math.min(top, 255); y++) {
                         double dydy = (y-centery) * (y-centery);
                         double sqdist = dxdx + dydy + dzdz;
                         if (y == 0) {
@@ -109,9 +110,9 @@ public class SpaceTerrainGenerator {
                                 }
                             }
                         } else if (y <= vo + profileOut.GROUNDLEVEL) {
-                            driver.block(baseChar);
+                            driver.block(outsideBase);
                         } else if (y <= waterLevelOut) {
-                            driver.block(liquidChar);
+                            driver.block(outsideLiquid);
                         }
                         driver.incY();
                     }
@@ -144,76 +145,56 @@ public class SpaceTerrainGenerator {
     }
 
     public void replaceBlocksForBiome(int chunkX, int chunkZ, ChunkPrimer primer, Biome[] biomes, LostCitiesTerrainGenerator terrainGenerator) {
+        driver.setPrimer(primer);
         CitySphere sphere = CitySphere.getCitySphere(chunkX, chunkZ, provider);
+        LostCityProfile inside = provider.getProfile();
+        LostCityProfile outside = provider.getOutsideProfile();
+        int radius = (int) sphere.getRadius();
+        BlockPos center = sphere.getCenterPos();
+        int centerX = center.getX() - chunkX * 16;
+        int centerZ = center.getZ() - chunkZ * 16;
+        int outerRadiusSquared = radius * radius;
+        int innerRadiusSquared = Math.max(0, radius - 2) * Math.max(0, radius - 2);
+        char outsideBase = (char) Block.BLOCK_STATE_IDS.get(outside.getBaseBlock());
 
-        int outsideGround = provider.getOutsideProfile().GROUNDLEVEL;
-        int outsideWater = outsideGround - provider.getOutsideProfile().WATERLEVEL_OFFSET;
-        int groundlevel = provider.getProfile().GROUNDLEVEL;
-        int water = groundlevel - provider.getProfile().WATERLEVEL_OFFSET;
-
-        if (sphere.isEnabled()) {
-
-            float radius = sphere.getRadius();
-            BlockPos cc = sphere.getCenterPos();
-            double sqradiusOffset = (radius - 2) * (radius - 2);
-            int centerx = cc.getX() - chunkX * 16;
-            int centerz = cc.getZ() - chunkZ * 16;
-
-            for (int z = 0; z < 16; ++z) {
-                double dzdz = (z - centerz) * (z - centerz);
-                for (int x = 0; x < 16; ++x) {
-                    double dxdx = (x - centerx) * (x - centerx);
-                    double sqdist = dzdz + dxdx;
-                    Biome biome = biomes[x + z * 16];
-                    // Even though x and z seems swapped below this code is working nevertheless
-                    if (sqdist >= sqradiusOffset) {
-                        genBiomeTerrain(biome, primer, chunkX * 16 + z, chunkZ * 16 + x, outsideGround, outsideWater, terrainGenerator);
-                    } else {
-                        genBiomeTerrain(biome, primer, chunkX * 16 + z, chunkZ * 16 + x, groundlevel, water, terrainGenerator);
-                    }
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int horizontalDistance = (x - centerX) * (x - centerX) + (z - centerZ) * (z - centerZ);
+                Biome biome = biomes[x + z * 16];
+                if (sphere.isEnabled() && horizontalDistance < innerRadiusSquared) {
+                    surfaceColumn(biome, x, z, inside, sphere.getBaseBlock(),
+                            horizontalDistance, innerRadiusSquared, inside.GROUNDLEVEL, true);
                 }
-            }
-        } else {
-            for (int z = 0; z < 16; ++z) {
-                for (int x = 0; x < 16; ++x) {
-                    Biome biome = biomes[x + z * 16];
-                    genBiomeTerrain(biome, primer, chunkX * 16 + z, chunkZ * 16 + x, outsideGround, outsideWater, terrainGenerator);
+                if (inside.CITYSPHERE_LANDSCAPE_OUTSIDE) {
+                    surfaceColumn(biome, x, z, outside, outsideBase,
+                            horizontalDistance, sphere.isEnabled() ? outerRadiusSquared : -1, inside.GROUNDLEVEL, false);
                 }
             }
         }
-
     }
 
-    private void genBiomeTerrain(Biome Biome, ChunkPrimer primer, int x, int z, int topLevel, int waterLevel, LostCitiesTerrainGenerator terrainGenerator) {
-        driver.setPrimer(primer);
-        char air = LostCitiesTerrainGenerator.airChar;
-        char baseBlock = terrainGenerator.baseChar;
-        char gravelBlock = LostCitiesTerrainGenerator.gravelChar;
-
-        char fillerBlock = (char) Block.BLOCK_STATE_IDS.get(Biome.fillerBlock);
-        char topBlock = (char) Block.BLOCK_STATE_IDS.get(Biome.topBlock);
-
-        int cx = x & 15;
-        int cz = z & 15;
-
-        int cnt = 0;
-        for (int y = topLevel + 20 ; y >= topLevel - 8 ; y--) {
-            driver.current(cx, y, cz);
-            if (driver.getBlock() == baseBlock) {
-                // @todo experiment with more realistic toppings for under water
-//                if (y == waterLevel-2) {
-//                    primer.data[index] = gravelBlock;
-                if (y < waterLevel) {
-                    driver.block(gravelBlock);
-                } else if (cnt == 0) {
-                    driver.block(topBlock);
-                } else if (cnt < 3) {
-                    driver.block(fillerBlock);
-                } else {
-                    break;
-                }
-                cnt++;
+    private void surfaceColumn(Biome biome, int x, int z, LostCityProfile profile, char baseBlock,
+                               int horizontalDistance, int radiusSquared, int centerY, boolean inside) {
+        int waterLevel = profile.GROUNDLEVEL - profile.WATERLEVEL_OFFSET;
+        char filler = (char) Block.BLOCK_STATE_IDS.get(biome.fillerBlock);
+        char top = (char) Block.BLOCK_STATE_IDS.get(biome.topBlock);
+        int depth = 0;
+        for (int y = Math.min(255, profile.GROUNDLEVEL + 20); y >= Math.max(1, profile.GROUNDLEVEL - 8); y--) {
+            int dy = y - centerY;
+            int distance = horizontalDistance + dy * dy;
+            if (inside ? distance >= radiusSquared : distance <= radiusSquared) continue;
+            driver.current(x, y, z);
+            if (driver.getBlock() != baseBlock) continue;
+            if (y < waterLevel) {
+                driver.block(LostCitiesTerrainGenerator.gravelChar);
+            } else if (depth == 0) {
+                driver.block(top);
+            } else if (depth < 3) {
+                driver.block(filler);
+            } else {
+                break;
             }
+            depth++;
         }
     }
 }

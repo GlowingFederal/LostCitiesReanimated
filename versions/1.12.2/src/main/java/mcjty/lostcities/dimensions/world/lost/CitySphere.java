@@ -1,5 +1,13 @@
 package mcjty.lostcities.dimensions.world.lost;
 
+import net.minecraft.block.Block;
+
+import mcjty.lostcities.dimensions.world.terraingen.LostCitiesTerrainGenerator;
+
+import mcjty.lostcities.dimensions.world.lost.cityassets.Style;
+
+import mcjty.lostcities.dimensions.world.lost.cityassets.CompiledPalette;
+
 import mcjty.lostcities.LostCities;
 import mcjty.lostcities.api.ILostSphere;
 import mcjty.lostcities.config.LostCityProfile;
@@ -57,16 +65,28 @@ public class CitySphere implements ILostSphere {
         }
 
         ChunkCoord center = sphere.getCenter();
-        BuildingInfo info = BuildingInfo.getBuildingInfo(center.getChunkX(), center.getChunkZ(), provider);
-        CityStyle cs = info.getCityStyle();
+        // Base terrain is needed by city planning, so selecting its palette must not plan buildings.
+        CityStyle cityStyle = City.getCityStyle(center.getChunkX(), center.getChunkZ(), provider, provider.getProfile());
+        Style style = AssetRegistries.STYLES.get(cityStyle.getStyle());
+        long seed = provider.seed + center.getChunkX() * 837971201L + center.getChunkZ() * 961744153L;
+        CompiledPalette palette = new CompiledPalette(style.getRandomPalette(provider, new Random(seed)));
 
-        Random rand = new Random(info.provider.seed + center.getChunkX() * 837971201L + center.getChunkZ() * 961744153L);
+        Random rand = new Random(seed);
         rand.nextFloat();
         rand.nextFloat();
-
-        Character glass = info.getCompiledPalette().get(cs.getSphereGlassBlock(), rand);
-        Character base = info.getCompiledPalette().get(cs.getSphereBlock(), rand);
-        Character side = info.getCompiledPalette().get(cs.getSphereSideBlock(), rand);
+        Character glass = palette.get(cityStyle.getSphereGlassBlock(), rand);
+        Character base = palette.get(cityStyle.getSphereBlock(), rand);
+        Character side = palette.get(cityStyle.getSphereSideBlock(), rand);
+        // Some styles use a part's hard-air character for the inner sphere setting.
+        if (base == null || base == LostCitiesTerrainGenerator.hardAirChar || base == LostCitiesTerrainGenerator.airChar) {
+            base = (char) Block.BLOCK_STATE_IDS.get(provider.getProfile().getBaseBlock());
+        }
+        if (glass == null || glass == LostCitiesTerrainGenerator.hardAirChar || glass == LostCitiesTerrainGenerator.airChar) {
+            glass = LostCitiesTerrainGenerator.glassChar;
+        }
+        if (side == null || side == LostCitiesTerrainGenerator.hardAirChar || side == LostCitiesTerrainGenerator.airChar) {
+            side = base;
+        }
         sphere.setBlocks(glass, base, side);
     }
 
